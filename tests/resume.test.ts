@@ -5,7 +5,7 @@ import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { makeHarness, textResponse, untilFrame } from "./harness.ts"
+import { makeHarness, rejection, textResponse, untilFrame } from "./harness.ts"
 
 function tempRoot(): string {
   return mkdtempSync(join(tmpdir(), "dsh-agent-resume-"))
@@ -103,7 +103,9 @@ describe("session/resume", () => {
   test("resume of an unknown session is invalid params", async () => {
     const h = await makeHarness([], { sessionsRoot: tempRoot() })
     await h.initialize()
-    await expect(h.agent.request("session/resume", { sessionId: "no-such-session", cwd: "/tmp" })).rejects.toThrow()
+    expect(
+      await rejection(h.agent.request("session/resume", { sessionId: "no-such-session", cwd: "/tmp" }))
+    ).toBeInstanceOf(Error)
     await h.dispose()
   })
 
@@ -118,7 +120,7 @@ describe("session/resume", () => {
 
     const h2 = await makeHarness([], { sessionsRoot: root })
     await h2.initialize()
-    await expect(h2.agent.request("session/resume", { sessionId, cwd: "/private" })).rejects.toThrow()
+    expect(await rejection(h2.agent.request("session/resume", { sessionId, cwd: "/private" }))).toBeInstanceOf(Error)
     await h2.dispose()
   })
 
@@ -144,7 +146,9 @@ describe("session/resume", () => {
   test("without a persistence backend resume fails loud", async () => {
     const h = await makeHarness([])
     await h.initialize()
-    await expect(h.agent.request("session/resume", { sessionId: "whatever", cwd: "/tmp" })).rejects.toThrow()
+    expect(await rejection(h.agent.request("session/resume", { sessionId: "whatever", cwd: "/tmp" }))).toBeInstanceOf(
+      Error
+    )
     await h.dispose()
   })
 })

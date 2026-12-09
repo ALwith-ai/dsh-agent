@@ -6,7 +6,7 @@ import { join } from "node:path"
 
 import { createUserMessage } from "@deepseek-ai/dsh-llm"
 
-import { makeHarness, textResponse } from "./harness.ts"
+import { makeHarness, rejection, textResponse } from "./harness.ts"
 
 test("a failed model catalog during session/new releases its agent", async () => {
   const h = await makeHarness([])
@@ -15,7 +15,7 @@ test("a failed model catalog during session/new releases its agent", async () =>
   }
   try {
     await h.initialize()
-    await expect(h.agent.request("session/new", { cwd: "/tmp" })).rejects.toMatchObject({ code: -32603 })
+    expect(await rejection(h.agent.request("session/new", { cwd: "/tmp" }))).toMatchObject({ code: -32603 })
     expect(h.ctx.agents.list()).toHaveLength(0)
   } finally {
     await h.dispose()
@@ -65,9 +65,16 @@ test("a model outside the provider catalog is rejected and the selection is unch
   try {
     await h.initialize()
     const { sessionId } = await h.agent.request("session/new", { cwd: "/tmp" })
-    await expect(
-      h.agent.request("session/set_config_option", { sessionId, configId: "model", type: "id", value: "no-such-model" })
-    ).rejects.toMatchObject({ code: -32602 })
+    expect(
+      await rejection(
+        h.agent.request("session/set_config_option", {
+          sessionId,
+          configId: "model",
+          type: "id",
+          value: "no-such-model"
+        })
+      )
+    ).toMatchObject({ code: -32602 })
     await h.promptAndWait({ sessionId, prompt: [{ type: "text", text: "hello" }] })
     expect(h.adapter.requests.at(-1)?.model).toBe("mock")
   } finally {
@@ -82,7 +89,12 @@ test("a resumed session keeps the model it recorded", async () => {
   try {
     await first.initialize()
     sessionId = (await first.agent.request("session/new", { cwd: "/tmp" })).sessionId
-    await first.agent.request("session/set_config_option", { sessionId, configId: "model", type: "id", value: "mock-pro" })
+    await first.agent.request("session/set_config_option", {
+      sessionId,
+      configId: "model",
+      type: "id",
+      value: "mock-pro"
+    })
     await first.promptAndWait({ sessionId, prompt: [{ type: "text", text: "remember me" }] })
   } finally {
     await first.dispose()

@@ -12,7 +12,7 @@ import SessionStore, { SESSION_FORMAT_VERSION, SessionId } from "@deepseek-ai/ds
 
 import AlwithSessionPersistence from "../src/persistence/alwith.ts"
 import { decodeRecord, projectKey } from "../src/persistence/record.ts"
-import { makeHarness, textResponse, untilFrame } from "./harness.ts"
+import { makeHarness, rejection, textResponse, untilFrame } from "./harness.ts"
 import { meta, oneTurnLog, runPersistenceContract } from "./upstream/persistence-contract.ts"
 
 /** One parsed line of an ALwith record: CLI lines and `alwith` header/event/snapshot/request lines in one loose shape. */
@@ -500,13 +500,15 @@ describe("session/resume cwd spelling", () => {
           await h.agent.request("session/resume", { sessionId: created.sessionId, cwd: alias, replayFrom: null })
           await h.agent.request("session/close", { sessionId: created.sessionId })
         }
-        await expect(
-          h.agent.request("session/resume", {
-            sessionId: created.sessionId,
-            cwd: join(real, "elsewhere"),
-            replayFrom: null
-          })
-        ).rejects.toMatchObject({ message: expect.stringContaining("cwd mismatch") as unknown })
+        expect(
+          await rejection(
+            h.agent.request("session/resume", {
+              sessionId: created.sessionId,
+              cwd: join(real, "elsewhere"),
+              replayFrom: null
+            })
+          )
+        ).toMatchObject({ message: expect.stringContaining("cwd mismatch") as unknown })
       } finally {
         await h.dispose()
       }

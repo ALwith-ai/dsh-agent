@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 
 import { turnEndToStopReason } from "../src/codec.ts"
-import { makeHarness, textResponse, untilFrame } from "./harness.ts"
+import { makeHarness, rejection, textResponse, untilFrame } from "./harness.ts"
 
 test("cancel waits for durable convergence and an empty concurrent prompt cannot report idle", async () => {
   const h = await makeHarness([])
@@ -36,7 +36,7 @@ test("cancel waits for durable convergence and an empty concurrent prompt cannot
         settled = true
       })
     await started.promise
-    await expect(h.agent.request("session/prompt", { sessionId, prompt: [] })).rejects.toMatchObject({
+    expect(await rejection(h.agent.request("session/prompt", { sessionId, prompt: [] }))).toMatchObject({
       code: -32602
     })
     await h.agent.request("session/prompt", { sessionId, prompt: [{ type: "text", text: "   " }] })
@@ -45,9 +45,9 @@ test("cancel waits for durable convergence and an empty concurrent prompt cannot
     await checkpoint.promise
     expect(settled).toBe(true)
     expect(h.states().some((state) => state.state === "idle")).toBe(false)
-    await expect(
-      h.agent.request("session/prompt", { sessionId, prompt: [{ type: "text", text: "too soon" }] })
-    ).rejects.toMatchObject({ code: -32602 })
+    expect(
+      await rejection(h.agent.request("session/prompt", { sessionId, prompt: [{ type: "text", text: "too soon" }] }))
+    ).toMatchObject({ code: -32602 })
     release.resolve()
     await prompt
     await untilFrame(() => h.states().at(-1)?.state === "idle")
@@ -149,7 +149,7 @@ test("close releases its agent even when the final checkpoint fails", async () =
   try {
     await h.initialize()
     const { sessionId } = await h.agent.request("session/new", { cwd: "/tmp" })
-    await expect(h.agent.request("session/close", { sessionId })).rejects.toThrow("disk full")
+    expect((await rejection(h.agent.request("session/close", { sessionId }))).message).toContain("disk full")
     expect(h.ctx.agents.get(sessionId as never)).toBeUndefined()
   } finally {
     remove()

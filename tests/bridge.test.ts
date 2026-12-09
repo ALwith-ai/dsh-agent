@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 /** Protocol behavior tests over in-memory transport with a mock adapter; no real model calls. */
 import { join } from "node:path"
 
-import { makeHarness, textResponse, untilFrame } from "./harness.ts"
+import { makeHarness, rejection, textResponse, untilFrame } from "./harness.ts"
 
 describe("dsh-agent bridge", () => {
   test("unsupported content and empty prompt arrays are rejected without contacting the model", async () => {
@@ -17,11 +17,11 @@ describe("dsh-agent bridge", () => {
         { type: "audio", mimeType: "audio/wav", data: "AA==" },
         { type: "resource", resource: { uri: "file:///tmp/example", text: "embedded" } }
       ] as const) {
-        await expect(h.agent.request("session/prompt", { sessionId, prompt: [content] })).rejects.toMatchObject({
+        expect(await rejection(h.agent.request("session/prompt", { sessionId, prompt: [content] }))).toMatchObject({
           code: -32602
         })
       }
-      await expect(h.agent.request("session/prompt", { sessionId, prompt: [] })).rejects.toMatchObject({
+      expect(await rejection(h.agent.request("session/prompt", { sessionId, prompt: [] }))).toMatchObject({
         code: -32602
       })
       expect(h.adapter.requests).toHaveLength(0)
@@ -170,9 +170,11 @@ describe("ACP v2 baseline: user message report, session/close, compaction frames
     const closed = await h.agent.request("session/close", { sessionId })
     expect(Object.keys(closed)).toEqual([])
     expect(h.ctx.agents.get(sessionId as never)).toBeUndefined()
-    await expect(
-      h.agent.request("session/prompt", { sessionId, prompt: [{ type: "text", text: "still there?" }] })
-    ).rejects.toThrow()
+    expect(
+      await rejection(
+        h.agent.request("session/prompt", { sessionId, prompt: [{ type: "text", text: "still there?" }] })
+      )
+    ).toBeInstanceOf(Error)
     await h.dispose()
   })
 

@@ -64,6 +64,21 @@ export function textResponse(text: string): StreamChunk[] {
 export type CapturedUpdate = UpdateSessionNotification["update"] & { state?: string; stopReason?: string }
 
 /** Await a real condition (notifications are written asynchronously; crossing the transport needs event-loop turns). */
+/**
+ * The reason a bridge request rejects with. Settle the request first and
+ * assert on the reason: under Bun 1.4.5 `expect(request).rejects` never
+ * resolves for a request answered over the in-memory transport.
+ */
+export async function rejection(request: Promise<unknown>): Promise<Error> {
+  const outcome = await request.then(
+    (value) => ({ fulfilled: true as const, value }),
+    (reason: unknown) => ({ fulfilled: false as const, reason })
+  )
+  if (outcome.fulfilled) throw new Error(`expected a rejection, resolved with ${JSON.stringify(outcome.value)}`)
+  if (!(outcome.reason instanceof Error)) throw new Error(`rejected with a non-Error: ${String(outcome.reason)}`)
+  return outcome.reason
+}
+
 export async function untilFrame(condition: () => boolean, timeoutMs = 1000): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (!condition()) {

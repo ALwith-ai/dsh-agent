@@ -5,7 +5,7 @@ import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { makeHarness, textResponse, untilFrame } from "./harness.ts"
+import { makeHarness, rejection, textResponse, untilFrame } from "./harness.ts"
 
 type ModelOption = {
   id: string
@@ -99,9 +99,11 @@ describe("session config options", () => {
     const h = await makeHarness([])
     await h.initialize()
     const { sessionId } = await h.agent.request("session/new", { cwd: "/tmp" })
-    await expect(
-      h.agent.request("session/set_config_option", { sessionId, configId: "mode", type: "id", value: "x" })
-    ).rejects.toThrow()
+    expect(
+      await rejection(
+        h.agent.request("session/set_config_option", { sessionId, configId: "mode", type: "id", value: "x" })
+      )
+    ).toBeInstanceOf(Error)
     await h.dispose()
   })
 })
