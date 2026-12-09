@@ -24,13 +24,13 @@ describe("harness presets", () => {
       "edit",
       "glob",
       "grep",
-      "interrupt_agent",
       "list_agents",
       "read",
       "send_message",
       "subagent",
       "subagent_fork",
       "todo_write",
+      "wait_agent",
       "web_search",
       "write"
     ])
@@ -41,7 +41,7 @@ describe("harness presets", () => {
   })
 
   test("every preset mounts the compaction engine and the subagent registry on the host plane", async () => {
-    for (const preset of ["standard", "minimal", "anchored", "code", "cordis"] as const) {
+    for (const preset of ["standard", "minimal", "code", "cordis"] as const) {
       const ctx = await composeRuntime({ preset })
       try {
         expect(ctx.get("compaction")).toBeInstanceOf(BasicCompactionEngine)

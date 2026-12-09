@@ -36,19 +36,19 @@ describe("plugin manifest", () => {
     expect(listing.length).toBeGreaterThanOrEqual(20)
   })
 
-  test("disabling the web trio removes web_search from the composed tool surface", async () => {
-    expect(await toolNames({ disabled: ["tool-web", "web-search-deepseek", "web"] })).toEqual([
+  test("disabling the web rows removes web_search from the composed tool surface", async () => {
+    expect(await toolNames({ disabled: ["tool-web", "web-search-deepseek", "web-deepseek-api", "web"] })).toEqual([
       "bash",
       "edit",
       "glob",
       "grep",
-      "interrupt_agent",
       "list_agents",
       "read",
       "send_message",
       "subagent",
       "subagent_fork",
       "todo_write",
+      "wait_agent",
       "write"
     ])
   })

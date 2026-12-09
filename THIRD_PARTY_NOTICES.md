@@ -22,11 +22,3 @@ respective licenses.
 `skills/cordis-plugin-development/` is vendored verbatim from
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (MIT),
 path `packages/preset/agent-preset/skills/cordis-plugin-development/`.
-
----
-
-`src/vendor/anchored-tool-bootstrap.mjs` is vendored from
-[dsh-web-ui](https://github.com/zhu1090093659/dsh-web-ui) (Apache-2.0), package
-`dsh-liangshen`, itself derived from
-[xiaobright/dsh-anchored-standard](https://github.com/xiaobright/dsh-anchored-standard)
-(MIT). The file retains its upstream licenses; see the provenance header inside it.

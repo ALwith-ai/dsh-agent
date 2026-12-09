@@ -18,6 +18,5 @@ ignorePatterns = [
   "**/node_modules/**",
   "**/target/**",
   # Vendored upstream sources (deepseek-harness); mirrored, never hand-edited
-  "src/vendor/**",
   "tests/upstream/**",
 ]

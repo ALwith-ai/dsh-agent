@@ -23,6 +23,14 @@ plugin({
           'import { transformSync } from "amaro";\nfunction stripTypeScriptTypes(source) { return transformSync(source).code; }\n'
         )
       } else {
+        // Bun has no `node:module.registerHooks`. Upstream calls it only for a
+        // runner-supplied import handler, which the built child entry never
+        // passes; the static import alone would stop the child from loading.
+        source = replaceOnce(
+          source,
+          'import { registerHooks, syncBuiltinESMExports } from "node:module";',
+          'import { syncBuiltinESMExports } from "node:module";\nfunction registerHooks() { throw new Error("PTC import handlers need node:module.registerHooks, which Bun does not provide"); }'
+        )
         source = replaceOnce(
           source,
           'import { Socket } from "node:net";',

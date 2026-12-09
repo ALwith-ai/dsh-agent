@@ -132,7 +132,7 @@ def main():
         raise RuntimeError("lockfile bytes changed during frozen installation")
     run(["bun", "pm", "untrusted"], package, output / "untrusted.txt", 30)
     results = [smoke(package, manifest, preset, output)
-               for preset in ("standard", "minimal", "anchored", "code", "cordis")]
+               for preset in ("standard", "minimal", "code", "cordis")]
     report = {"verification": "published artifact with bundled lock", "lock_sha256": lock_sha256,
               "lock_unchanged": True, "presets": results}
     (output / "results.json").write_text(json.dumps(report, indent=2) + "\n")

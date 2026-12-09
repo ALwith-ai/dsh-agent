@@ -30,7 +30,6 @@ import BasicCompactionEngine from "@deepseek-ai/dsh-compaction-basic"
 import ToolResultPruner from "@deepseek-ai/dsh-compaction-tool-result-pruner"
 import CordisHostRunner from "@deepseek-ai/dsh-cordis-host-runner"
 import LocalCredentialProvider from "@deepseek-ai/dsh-credentials-local"
-import * as FsObservationPolicy from "@deepseek-ai/dsh-fs-observation-policy"
 import SandboxedFileSystem from "@deepseek-ai/dsh-fs-sandbox"
 import LocalJobRegistry from "@deepseek-ai/dsh-jobs-local"
 import LlmRuntime from "@deepseek-ai/dsh-llm"
@@ -60,18 +59,20 @@ import * as ToolBash from "@deepseek-ai/dsh-tool-bash"
 import * as ToolBashPersistent from "@deepseek-ai/dsh-tool-bash-persistent"
 import * as ToolCordis from "@deepseek-ai/dsh-tool-cordis"
 import * as CordisInspectProviders from "@deepseek-ai/dsh-tool-cordis/host"
+import * as ToolExecutorNative from "@deepseek-ai/dsh-tool-executor-native"
+import * as ToolExecutorPtc from "@deepseek-ai/dsh-tool-executor-ptc"
 import * as ToolFs from "@deepseek-ai/dsh-tool-fs"
 import * as ToolFsSearch from "@deepseek-ai/dsh-tool-fs-search"
 import * as ToolSkill from "@deepseek-ai/dsh-tool-skill"
 import * as ToolStrReplaceEditor from "@deepseek-ai/dsh-tool-str-replace-editor"
 import * as ToolSubagent from "@deepseek-ai/dsh-tool-subagent"
 import * as ToolSubagentControl from "@deepseek-ai/dsh-tool-subagent-control"
-import * as ToolSubagentListAgents from "@deepseek-ai/dsh-tool-subagent-control/list-agents"
 import * as ToolTodo from "@deepseek-ai/dsh-tool-todo"
 import * as ToolWeb from "@deepseek-ai/dsh-tool-web"
 import ToolRuntime from "@deepseek-ai/dsh-tools"
 import ApprovalService from "@deepseek-ai/dsh-user-approval"
 import WebRuntime from "@deepseek-ai/dsh-web"
+import * as WebDeepseekApi from "@deepseek-ai/dsh-web-deepseek-api"
 import * as WebSearchDeepseek from "@deepseek-ai/dsh-web-search-deepseek"
 import WorkingDirectoryService from "@deepseek-ai/dsh-working-directory"
 
@@ -79,9 +80,8 @@ import AlwithSessionPersistence from "./persistence/alwith.ts"
 import { loadPresetPlugin, type PresetPackage } from "./preset-package.ts"
 // Official PTC process runtime with the Bun TypeScript-stripping adaptation.
 import BunPtcRuntime from "./ptc-runtime-bun.ts"
-import * as AnchoredToolBootstrap from "./vendor/anchored-tool-bootstrap.mjs"
 
-export type HarnessPreset = "standard" | "minimal" | "anchored" | "code" | "cordis"
+export type HarnessPreset = "standard" | "minimal" | "code" | "cordis"
 
 /** Bundled skill root (vendored from dsh's cordis preset; provenance in THIRD_PARTY_NOTICES). */
 const BUNDLED_SKILLS_DIR = fileURLToPath(new URL("../skills/", import.meta.url))
@@ -99,7 +99,7 @@ const CORDIS_PERSONA =
   "Load the `cordis-plugin-development` skill before defining or changing a plugin."
 export type PermissionMode = "read-only" | "workspace-write" | "danger-full-access"
 
-export const HARNESS_PRESETS: readonly HarnessPreset[] = ["standard", "minimal", "anchored", "code", "cordis"]
+export const HARNESS_PRESETS: readonly HarnessPreset[] = ["standard", "minimal", "code", "cordis"]
 
 export type PersistenceKind = "dsh" | "alwith"
 
@@ -231,9 +231,8 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
       "Session projection registry (derived per-session views)",
       async (ctx, config) => ctx.plugin(SessionProjectionRegistry, config as never)
     ),
-    // The anchored preset's phase 1 is persona-only, so the persona must be the
-    // exact Minimal one-liner (dsh-persona is an agent-scope shadow and collides
-    // process-wide; configuring the prompt runtime directly is the host-plane way).
+    // dsh-persona is an agent-scope shadow and collides process-wide;
+    // configuring the prompt runtime directly is the host-plane way.
     core(
       "system-prompt",
       "@deepseek-ai/dsh-system-prompt",
@@ -241,21 +240,32 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
       async (ctx, config) => ctx.plugin(SystemPrompt, config),
       options.presetPackage?.manifest.personaPrefix !== undefined
         ? { personaPrefix: options.presetPackage.manifest.personaPrefix }
-        : preset === "anchored"
-          ? { personaPrefix: "You are a helpful software engineer assistant." }
-          : preset === "cordis"
-            ? { personaPrefix: CORDIS_PERSONA }
-            : undefined
+        : preset === "cordis"
+          ? { personaPrefix: CORDIS_PERSONA }
+          : undefined
     ),
-    // Context-global presentation is the tools row's `mode` field (presentAs is
-    // the per-agent-scope variant used by dsh's preset realms).
-    core(
-      "tools",
-      "@deepseek-ai/dsh-tools",
-      "Tool runtime: schema registry, dispatch, presentation mode",
-      async (ctx, config) => ctx.plugin(ToolRuntime, config),
-      preset === "code" ? { mode: "ptc" } : undefined
+    // The registry holds tool definitions; a scoped executor decides how the
+    // model calls them. Exactly one executor mounts per composition: PTC
+    // (`run_code` programs) for the code preset, native calls for the rest.
+    core("tools", "@deepseek-ai/dsh-tools", "Tool registry: shared tool definitions", async (ctx, config) =>
+      ctx.plugin(ToolRuntime, config as never)
     ),
+    preset === "code"
+      ? {
+          ...core(
+            "tool-executor-ptc",
+            "@deepseek-ai/dsh-tool-executor-ptc",
+            "PTC tool executor (tools called through run_code programs)",
+            async (ctx, config) => ctx.plugin(ToolExecutorPtc, config as never)
+          ),
+          requires: ["ptc-runtime-bun"]
+        }
+      : core(
+          "tool-executor-native",
+          "@deepseek-ai/dsh-tool-executor-native",
+          "Native tool executor (direct function calls)",
+          async (ctx, config) => ctx.plugin(ToolExecutorNative, config as never)
+        ),
     core("agent", "@deepseek-ai/dsh-agent", "Agent registry (definitions and scopes)", async (ctx, config) =>
       ctx.plugin(AgentRegistry, config as never)
     ),
@@ -386,12 +396,6 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
     core("shell-env", "@deepseek-ai/dsh-shell-env", "Shell environment capture for subprocesses", async (ctx, config) =>
       ctx.plugin(ShellEnv, config)
     ),
-    core(
-      "fs-observation-policy",
-      "@deepseek-ai/dsh-fs-observation-policy",
-      "Read-before-write observation policy",
-      async (ctx, config) => ctx.plugin(FsObservationPolicy, config as never)
-    ),
     // One-shot approvals ('ask' pairs with read-only/workspace-write presets);
     // the ACP bridge answers them over the wire.
     core(
@@ -516,14 +520,12 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
       async (ctx, config) => ctx.plugin(ToolTodo, config as never),
       { allowParallelInProgress: true }
     ),
-    // Web search rides the same DeepSeek key; fetch stays off as in the
-    // shipped bundle (tool-web { fetch: false }).
-    tool(
-      "web",
-      "@deepseek-ai/dsh-web",
-      "Web runtime (search provider registry)",
-      async (ctx, config) => ctx.plugin(WebRuntime, config),
-      { searchProvider: "deepseek-official" }
+    // Web search rides the same DeepSeek key. No search provider is fixed, as
+    // in the shipped base: the runtime picks legacy Messages search on a
+    // DeepSeek model route and the DeepSeek Search API on every other route.
+    // The model-facing fetch tool stays off (tool-web { fetch: false }).
+    tool("web", "@deepseek-ai/dsh-web", "Web runtime (search provider registry)", async (ctx, config) =>
+      ctx.plugin(WebRuntime, config as never)
     ),
     tool(
       "web-search-deepseek",
@@ -542,6 +544,14 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
       ]
     ),
     tool(
+      "web-deepseek-api",
+      "@deepseek-ai/dsh-web-deepseek-api",
+      "DeepSeek Search API provider (non-DeepSeek model routes)",
+      async (ctx, config) => ctx.plugin(WebDeepseekApi, config as never),
+      undefined,
+      ["web"]
+    ),
+    tool(
       "tool-web",
       "@deepseek-ai/dsh-tool-web",
       "web_search tool",
@@ -553,33 +563,6 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
   if (preset === "minimal") {
     // dsh's minimal preset: a two-tool coding agent — persistent bash + str_replace_editor.
     rows.push(...terminalTrio)
-  } else if (preset === "anchored") {
-    // Community "anchored standard" (dsh-liangshen / xiaobright): the FIRST
-    // model request sees only the Minimal two-tool surface plus a one-line
-    // persona (DeepSeek V4 Pro conditions its trajectory on the first-request
-    // tool catalog: Minimal 99/96 vs Standard 91/92 in the community eval);
-    // after the anchor the full native catalog and prompt sections open.
-    rows.push(
-      ...terminalTrio, // registers "bash"; the ephemeral tool-bash stays out (name collision)
-      ...codingTools,
-      tool(
-        "anchored-tool-bootstrap",
-        "dsh-liangshen (vendored)",
-        "Anchored two-phase tool bootstrap",
-        async (ctx, config) => ctx.plugin(AnchoredToolBootstrap, config),
-        {
-          shellTools: ["bash"],
-          commonTools: ["str_replace_editor"],
-          messageSources: ["user"],
-          anchorGate: true,
-          maxBootstrapSteps: 4,
-          promoteAfterFirstResponse: true,
-          bootstrapMaxTokens: 1024,
-          compactionTools: ["read", "write", "edit", "glob", "grep", "todo_write"],
-          deferredSources: []
-        }
-      )
-    )
   } else {
     // standard, code, cordis share the coding-agent tool surface.
     rows.push(
@@ -590,17 +573,13 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
       // Delegation tools (dsh-base rows): continuable spawn children plus the
       // one-shot fork that keeps provider/model equal to the parent so the
       // inherited history stays KV-cache eligible.
+      // interrupt_agent stays off, as in the shipped base.
       tool(
         "tool-subagent-control",
         "@deepseek-ai/dsh-tool-subagent-control",
-        "send_message to a continuable child agent",
-        async (ctx, config) => ctx.plugin(ToolSubagentControl, config as never)
-      ),
-      tool(
-        "tool-subagent-list-agents",
-        "@deepseek-ai/dsh-tool-subagent-control/list-agents",
-        "list_agents (running child agents)",
-        async (ctx, config) => ctx.plugin(ToolSubagentListAgents, config as never)
+        "send_message / list_agents / wait_agent for child agents",
+        async (ctx, config) => ctx.plugin(ToolSubagentControl, config as never),
+        { interrupt: false }
       ),
       tool(
         "tool-subagent",

@@ -127,10 +127,8 @@ interface SessionRecord {
   titled: boolean
   /** Cancels background title work when this record loses ownership. */
   titleAbort: AbortController
-  /** The model this session currently runs on (config default, then set_config_option switches). */
+  /** The model this session's next step runs on: the Session's recorded selection. */
   model: string
-  /** In-flight model switch; prompts await it so they never drive a retiring agent. */
-  switching: Promise<void> | undefined
 }
 
 /** Brand a string as a v2 MessageId (the schema type is a branded string). */
@@ -470,8 +468,8 @@ export function apply(ctx: Context, config: AcpConfig): void {
       lastState: undefined,
       titled: true, // a resumed session already carries its name on the client
       titleAbort: new AbortController(),
-      model: config.model ?? "",
-      switching: undefined
+      // An ordinary resume keeps the selection the Session recorded.
+      model: handle.agent.model.current()?.model ?? config.model ?? ""
     }
     sessions.set(sessionId, record)
     return record
@@ -768,8 +766,7 @@ export function apply(ctx: Context, config: AcpConfig): void {
         lastState: undefined,
         titled: false,
         titleAbort: new AbortController(),
-        model: config.model ?? "",
-        switching: undefined
+        model: config.model ?? ""
       })
       const record = sessions.get(sessionId)
       if (record === undefined) throw internalError("session record vanished during session/new")
@@ -843,50 +840,19 @@ export function apply(ctx: Context, config: AcpConfig): void {
       const value = params.type === "id" && typeof params.value === "string" ? params.value : undefined
       if (value === undefined || value.length === 0)
         throw invalidParams('model is a select option: send { type: "id", value: <model id> }')
-      if (record.inflight !== undefined) throw invalidParams("cannot switch model while a prompt is in flight")
-      if (record.switching !== undefined) throw invalidParams("a model switch is already in progress")
       if (record.model !== value) {
-        // Handle disposal durably clears the inbox; retain unconsumed seed/input.
-        if (record.agent.inbox.nextTurn.length > 0 || record.agent.inbox.nextStep.length > 0) {
-          throw invalidParams("cannot switch model while input is pending; send a prompt first")
-        }
-        // In-place options are immutable on a live dsh agent; the sanctioned
-        // switch is dispose + resume with new agentOptions — same machinery
-        // as session/resume, so history and turn numbering carry over.
-        const persistence = ctx.get("sessionPersistence")
-        if (persistence === undefined) {
-          throw internalError("session persistence is not configured; model switching is unavailable")
-        }
-        const id = record.agent.session.id
-        record.switching = (async () => {
-          const options = { ...(config.provider !== undefined ? { provider: config.provider } : {}), model: value }
-          // The flush is the durability barrier: it materializes even an untouched session
-          // (header only), so every session is resumable afterwards.
-          await ctx.sessions.flush(record.agent.session)
-          await record.dispose()
-          if (closed || sessions.get(id) !== record) throw internalError("session closed during model switch")
-          const handle = await agents.resume({ resumeSessionId: id, agentOptions: options })
-          if (closed || sessions.get(id) !== record) {
-            await handle.dispose()
-            throw internalError("session closed during model switch")
-          }
-          record.agent = handle.agent
-          record.dispose = () => handle.dispose()
-          record.model = value
-        })()
-        try {
-          await record.switching
-        } catch (error: unknown) {
-          // A failed replacement must not leave a retired agent addressable.
-          if (sessions.get(id) === record) sessions.delete(id)
-          record.titleAbort.abort()
-          await record.dispose()
-          throw internalError(
-            `model switch failed; recover the persisted session with session/resume: ${errorChain(error)}`
-          )
-        } finally {
-          record.switching = undefined
-        }
+        // The Session's recorded selection is the only state. A change applies
+        // from the next model step whose preparation has not begun, so it is
+        // accepted while a prompt is in flight; omitted effort means the
+        // adapter default for the new model.
+        const current = record.agent.model.current()
+        if (current === undefined) throw internalError("this session has no model selection")
+        const catalog = await ctx.llm.listModels(current.provider)
+        assertOpen()
+        if (sessions.get(record.agent.session.id) !== record) throw invalidParams("session closed during model switch")
+        if (!catalog.some((model) => model.id === value)) throw invalidParams(`unknown model option: ${value}`)
+        record.agent.model.select({ provider: current.provider, model: value })
+        record.model = value
       }
       const configOptions = await modelConfigOptions(record)
       assertOpen()
@@ -898,10 +864,6 @@ export function apply(ctx: Context, config: AcpConfig): void {
       assertOpen()
       const params: PromptRequest = context.params
       const record = requireSession(params.sessionId)
-      while (record.switching !== undefined) await record.switching.catch(() => {})
-      assertOpen()
-      if (sessions.get(record.agent.session.id) !== record)
-        throw invalidParams("session closed while prompt was waiting")
       if (record.inflight?.cancelled) throw invalidParams("session cancellation is still in progress")
       if (promptHasUnsupportedContent(params.prompt)) {
         throw invalidParams("only text and resource_link prompt content is supported")
@@ -994,13 +956,10 @@ export function apply(ctx: Context, config: AcpConfig): void {
       // session is dropped rather than reported on a released agent.
       sessions.delete(SessionId(params.sessionId))
       record.titleAbort.abort()
-      // A switch owns the retiring agent's teardown: it has already flushed and is disposing it,
-      // and a disposing agent no longer answers cancel/idle queries (its inbox projection is gone).
       const live = (): boolean => ctx.agents.get(record.agent.id) === record.agent
-      if (record.switching === undefined && live()) record.agent.cancel({ kind: "user" })
+      if (live()) record.agent.cancel({ kind: "user" })
       settlePrompt(record)
       try {
-        await record.switching?.catch(() => {})
         if (live()) {
           await record.agent.whenIdle()
           await ctx.sessions.flush(record.agent.session)
@@ -1042,7 +1001,6 @@ export function apply(ctx: Context, config: AcpConfig): void {
     quiescing = (async () => {
       const disposals = await Promise.allSettled(
         records.map(async (record) => {
-          await record.switching?.catch(() => {})
           await record.dispose()
         })
       )

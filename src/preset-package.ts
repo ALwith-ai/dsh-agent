@@ -22,7 +22,7 @@ import BasicCompactionEngine from "@deepseek-ai/dsh-compaction-basic"
 
 export const PRESET_MANIFEST = "alwith-dsh-preset.json"
 
-export type BuiltInPreset = "standard" | "minimal" | "anchored" | "code" | "cordis"
+export type BuiltInPreset = "standard" | "minimal" | "code" | "cordis"
 
 export interface PresetPluginSpec {
   /** Row id; must not collide with a built-in row. */
@@ -65,7 +65,7 @@ export interface PresetHost {
 
 export type PresetPluginFactory = (host: PresetHost) => unknown
 
-const BUILT_IN: readonly BuiltInPreset[] = ["standard", "minimal", "anchored", "code", "cordis"]
+const BUILT_IN: readonly BuiltInPreset[] = ["standard", "minimal", "code", "cordis"]
 const ID_PATTERN = /^[a-z][a-z0-9-]*$/
 
 function fail(dir: string, message: string): never {

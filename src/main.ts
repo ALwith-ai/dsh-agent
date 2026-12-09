@@ -67,7 +67,7 @@ async function startServer(): Promise<void> {
   // Preset gate fails loud on the modes this sidecar does not compose yet —
   // the host UI disables them, and a misrouted value must not silently degrade.
   const rawPreset = process.env.ALWITH_DSH_PRESET ?? "standard"
-  const PRESETS = ["standard", "minimal", "anchored", "code", "cordis"] as const
+  const PRESETS = ["standard", "minimal", "code", "cordis"] as const
   // An absolute path names a preset package (alwith-dsh-preset.json + its plugin modules).
   const preset = isAbsolute(rawPreset) ? loadPresetPackage(rawPreset) : (rawPreset as (typeof PRESETS)[number])
   if (typeof preset === "string" && !(PRESETS as readonly string[]).includes(preset)) {
