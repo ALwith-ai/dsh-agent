@@ -80,7 +80,10 @@ def smoke(package, manifest, preset, output):
             assert initialized["info"]["version"] == manifest["version"], initialized
             session = request("session/new", {"cwd": str(workspace)})["result"]["sessionId"]
             empty = request("session/prompt", {"sessionId": session, "prompt": []})
-            assert "result" in empty, empty
+            assert empty["error"]["code"] == -32602, empty
+            # A blank text prompt reports idle(end_turn) without contacting the model.
+            blank = request("session/prompt", {"sessionId": session, "prompt": [{"type": "text", "text": " "}]})
+            assert "result" in blank, blank
             unsupported = request("session/prompt", {
                 "sessionId": session, "prompt": [{"type": "image", "mimeType": "image/png", "data": "AA=="}],
             })
@@ -98,7 +101,7 @@ def smoke(package, manifest, preset, output):
             if process.poll() is None:
                 process.kill()
                 process.wait()
-    return {"preset": preset, "initialize_version": manifest["version"], "empty_prompt": "accepted no-op",
+    return {"preset": preset, "initialize_version": manifest["version"], "empty_prompt": "invalid params", "blank_prompt": "accepted no-op",
             "unsupported_content": "invalid params", "close_and_eof": "passed"}
 
 
