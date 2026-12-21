@@ -3,8 +3,6 @@ name: Canary
 # dependency moves to its `next` dist-tag (never backwards), then typecheck and tests.
 # A red run is early warning, not a release blocker; the pinned versions stay untouched.
 on:
-  schedule:
-    - cron: "0 3 * * 1"
   workflow_dispatch:
     inputs:
       dist-tag:
