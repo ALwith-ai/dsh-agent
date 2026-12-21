@@ -61,11 +61,11 @@ bun src/main.ts plugins set tool-web disabled    # 先校验再落盘
 
 [MIT](LICENSE);改编自上游 `@deepseek-ai/dsh-acp` 的部分见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-## Harness 0.2.2-rc.5
+## Harness 0.3.0-rc.4
 
-整套 Harness 发布集精确锁定到 0.2.2-rc.5。工具调用经由挂载的执行器:除 `code` 挂 PTC 执行器外,其余预设都是原生调用。`list_agents` 与 `wait_agent` 随子代理控制行提供,`interrupt_agent` 关闭,与上游基础组合一致。不固定搜索供应商:DeepSeek 模型路由走旧的 Messages 搜索,其余路由走 DeepSeek Search API。不挂载先读后写的观察策略,与上游默认一致。DeepSeek API key 路由使用 `dsh-llm-deepseek-api-key`；工具结果使用当前扁平的 tool 角色消息契约。Cordis 提供 `cordis_inspect_list` 和 `cordis_inspect_query`，不模拟已移除的编写工具。
+整套 Harness 发布集来自 0.3.0-rc.4。工具调用经由挂载的根工具注册表:除 `code` 挂 PTC 注册表外,其余预设都是原生调用。`apply_patch` 与 `edit` 并存,与上游默认一致。`list_agents` 与 `wait_agent` 随子代理控制行提供,`interrupt_agent` 关闭,与上游基础组合一致。不固定搜索供应商:DeepSeek 模型路由走旧的 Messages 搜索,其余路由走 DeepSeek Search API。不挂载先读后写的观察策略,与上游默认一致。DeepSeek API key 路由使用 `dsh-llm-deepseek-api-key`；工具结果使用当前扁平的 tool 角色消息契约。Cordis 提供 `cordis_inspect`，不模拟已移除的编写工具。
 
-PTC 宿主和子进程均运行 Bun。`src/ptc-bun-loader.ts` 使用 amaro 类型擦除和兼容 Bun 的继承管道流适配官方进程运行时，不需要 Node 可执行文件或旧 worker fork。Bun 没有 `node:module.registerHooks`;上游只在运行方提供导入处理器时用到它,本组合从不提供,该路径会明确报错而不是加载失败。文件隔离和运行时限仍生效；上游 V8 老生代堆限制在 Bun 下不生效。
+PTC 宿主和子进程均运行 Bun。程序遵循上游默认的作用域 REPL:每个存活的 Agent 一个进程,顶层绑定跨调用保留,顶层 `return` 被拒绝,输出经 `inspect(...)`。`src/ptc-bun-loader.ts` 使用 amaro 类型擦除和兼容 Bun 的继承管道流适配官方进程运行时，不需要 Node 可执行文件或旧 worker fork。Bun 没有 `node:module.registerHooks`;上游只在运行方提供导入处理器时用到它,本组合从不提供,该路径会明确报错而不是加载失败。文件隔离和运行时限仍生效；上游 V8 老生代堆限制在 Bun 下不生效。
 
 ### ACP SDK 2.2 与运行时组合
 

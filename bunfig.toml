@@ -9,6 +9,8 @@ ignorePatterns = [
   "**/*.md",
   "package.json",
   "**/*.toml",
+  # Vendored upstream skill (deepseek-harness); mirrored verbatim
+  "skills/**",
 ]
 
 [fmt.sortTailwindcss]

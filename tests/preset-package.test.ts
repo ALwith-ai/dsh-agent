@@ -41,8 +41,8 @@ function writePackage(manifest: Record<string, unknown>, files: Record<string, s
 async function toolNames(dir: string): Promise<string[]> {
   const ctx = await composeRuntime({ preset: loadPresetPackage(dir) })
   try {
-    return (ctx.tools as unknown as { schemas: (c: unknown) => Array<{ name: string }> })
-      .schemas(ctx)
+    return ctx.tools
+      .getAll()
       .map((schema) => schema.name)
       .toSorted()
   } finally {

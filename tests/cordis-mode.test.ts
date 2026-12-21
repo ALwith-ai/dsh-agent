@@ -43,17 +43,19 @@ function lastToolResultText(options: GenerateOptions): string {
 describe("cordis preset (creator)", () => {
   test("lists runtime providers and queries the active agent tool catalog", async () => {
     const script: ScriptEntry[] = [
-      toolCall("call-1", "cordis_inspect_list", {}),
+      toolCall("call-1", "cordis_inspect", {}),
       (options) => {
         const receipt = JSON.parse(lastToolResultText(options)) as { providers: unknown }
         expect(receipt.providers).toEqual(expect.arrayContaining([expect.objectContaining({ id: "Tool" })]))
-        return toolCall("call-2", "cordis_inspect_query", { platform: "host", provider: "Tool", method: "listTools" })
+        return toolCall("call-2", "cordis_inspect", {
+          query: { platform: "host", provider: "Tool", method: "listTools" }
+        })
       },
       (options) => {
         const receipt = JSON.parse(lastToolResultText(options)) as { data: { tools: unknown } }
         expect(receipt.data.tools).toEqual(
           expect.arrayContaining([
-            expect.objectContaining({ name: "cordis_inspect_list" }),
+            expect.objectContaining({ name: "cordis_inspect" }),
             expect.objectContaining({ name: "read" })
           ])
         )
@@ -105,7 +107,7 @@ describe("cordis preset (creator)", () => {
     const frames = updates.filter((update) => update.sessionUpdate === "tool_call_update") as Array<
       CapturedUpdate & { name?: string; status?: string; content?: Array<{ content?: { text?: string } }> }
     >
-    expect(frames.at(0)?.name).toBe("cordis_inspect_list")
+    expect(frames.at(0)?.name).toBe("cordis_inspect")
     const statuses = frames.map((frame) => frame.status).filter(Boolean)
     // Both read-only tool calls must complete successfully.
     const texts = frames

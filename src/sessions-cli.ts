@@ -8,9 +8,9 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 
 import { Context } from "@deepseek-ai/cordis"
-import SessionStore from "@deepseek-ai/dsh-session"
 import type {} from "@deepseek-ai/dsh-session-persistence"
 import * as JsonlSessionPersistence from "@deepseek-ai/dsh-session-persistence-jsonl"
+import SessionStore from "@deepseek-ai/dsh-session-store"
 
 function defaultSessionsRoot(): string {
   return process.env.ALWITH_DSH_SESSIONS_ROOT ?? join(homedir(), ".dsh-agent", "sessions")

@@ -40,7 +40,7 @@ describe("code preset (PTC)", () => {
   test("wire presents run_code only; a program executes through the pipeline", async () => {
     const adapter = new MockAdapter([
       runCodeCall(
-        "const { versions } = await import('node:process'); console.log('bun-runtime:' + versions.bun); return 6 * 7"
+        "const { versions } = await import('node:process'); inspect('bun-runtime:' + versions.bun); inspect(6 * 7)"
       ),
       textResponse("done")
     ])
@@ -86,7 +86,7 @@ describe("code preset (PTC)", () => {
     const first = adapter.requests.at(0) as { tools?: Array<{ name: string }> }
     expect((first.tools ?? []).map((tool) => tool.name)).toEqual(["run_code"])
 
-    // The program ran in a Bun process: its return value and log flow back as the tool result.
+    // The program ran in a Bun process: what it passed to inspect() flows back as the tool result.
     const frames = updates.filter((update) => update.sessionUpdate === "tool_call_update") as Array<
       CapturedUpdate & { status?: string; content?: Array<{ content?: { text?: string } }> }
     >

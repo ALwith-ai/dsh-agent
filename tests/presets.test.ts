@@ -9,8 +9,8 @@ import { composeRuntime } from "../src/compose.ts"
 
 async function toolNames(preset: "standard" | "minimal"): Promise<string[]> {
   const ctx = await composeRuntime({ preset })
-  const names = (ctx.tools as unknown as { schemas: (c: unknown) => Array<{ name: string }> })
-    .schemas(ctx)
+  const names = ctx.tools
+    .getAll()
     .map((schema) => schema.name)
     .toSorted()
   await ctx.fiber.dispose()
@@ -20,6 +20,7 @@ async function toolNames(preset: "standard" | "minimal"): Promise<string[]> {
 describe("harness presets", () => {
   test("standard composes the coding-agent tool surface", async () => {
     expect(await toolNames("standard")).toEqual([
+      "apply_patch",
       "bash",
       "edit",
       "glob",

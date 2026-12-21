@@ -19,6 +19,6 @@ respective licenses.
 
 ---
 
-`skills/cordis-plugin-development/` is vendored verbatim from
+`skills/dsh-doc/` is vendored verbatim from
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (MIT),
-path `packages/preset/agent-preset/skills/cordis-plugin-development/`.
+tag `dsh-v0.3.0-rc.4`, path `packages/preset/agent-preset/skills/dsh-doc/`.

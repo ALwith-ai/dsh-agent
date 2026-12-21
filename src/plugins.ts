@@ -30,6 +30,7 @@ import BasicCompactionEngine from "@deepseek-ai/dsh-compaction-basic"
 import ToolResultPruner from "@deepseek-ai/dsh-compaction-tool-result-pruner"
 import CordisHostRunner from "@deepseek-ai/dsh-cordis-host-runner"
 import LocalCredentialProvider from "@deepseek-ai/dsh-credentials-local"
+import DeepSeekAuth from "@deepseek-ai/dsh-deepseek-auth"
 import SandboxedFileSystem from "@deepseek-ai/dsh-fs-sandbox"
 import LocalJobRegistry from "@deepseek-ai/dsh-jobs-local"
 import LlmRuntime from "@deepseek-ai/dsh-llm"
@@ -41,9 +42,10 @@ import * as LlmPiAi from "@deepseek-ai/dsh-llm-pi-ai"
 import PermissionPresetService from "@deepseek-ai/dsh-permission-presets"
 import LocalSandboxProvider from "@deepseek-ai/dsh-sandbox-local"
 import SandboxPolicyService from "@deepseek-ai/dsh-sandbox-policy"
-import SessionStore from "@deepseek-ai/dsh-session"
+import PersistedSessionDataService from "@deepseek-ai/dsh-session-data-persisted"
 import * as JsonlSessionPersistence from "@deepseek-ai/dsh-session-persistence-jsonl"
 import SessionProjectionRegistry from "@deepseek-ai/dsh-session-projection"
+import SessionStore from "@deepseek-ai/dsh-session-store"
 import * as ShellEnv from "@deepseek-ai/dsh-shell-env"
 import SkillRegistry from "@deepseek-ai/dsh-skill"
 import * as SkillFilesystem from "@deepseek-ai/dsh-skill-filesystem"
@@ -58,11 +60,10 @@ import TokenMeter from "@deepseek-ai/dsh-token-meter"
 import * as ToolBash from "@deepseek-ai/dsh-tool-bash"
 import * as ToolBashPersistent from "@deepseek-ai/dsh-tool-bash-persistent"
 import * as ToolCordis from "@deepseek-ai/dsh-tool-cordis"
-import * as CordisInspectProviders from "@deepseek-ai/dsh-tool-cordis/host"
-import * as ToolExecutorNative from "@deepseek-ai/dsh-tool-executor-native"
-import * as ToolExecutorPtc from "@deepseek-ai/dsh-tool-executor-ptc"
 import * as ToolFs from "@deepseek-ai/dsh-tool-fs"
 import * as ToolFsSearch from "@deepseek-ai/dsh-tool-fs-search"
+import * as ToolRegistryNative from "@deepseek-ai/dsh-tool-registry-native"
+import * as ToolRegistryPtc from "@deepseek-ai/dsh-tool-registry-ptc"
 import * as ToolSkill from "@deepseek-ai/dsh-tool-skill"
 import * as ToolStrReplaceEditor from "@deepseek-ai/dsh-tool-str-replace-editor"
 import * as ToolSubagent from "@deepseek-ai/dsh-tool-subagent"
@@ -75,6 +76,7 @@ import WebRuntime from "@deepseek-ai/dsh-web"
 import * as WebDeepseekApi from "@deepseek-ai/dsh-web-deepseek-api"
 import * as WebSearchDeepseek from "@deepseek-ai/dsh-web-search-deepseek"
 import WorkingDirectoryService from "@deepseek-ai/dsh-working-directory"
+import * as WorkingDirectoryContext from "@deepseek-ai/dsh-working-directory-context"
 
 import AlwithSessionPersistence from "./persistence/alwith.ts"
 import { loadPresetPlugin, type PresetPackage } from "./preset-package.ts"
@@ -218,7 +220,7 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
     ),
     core(
       "session",
-      "@deepseek-ai/dsh-session",
+      "@deepseek-ai/dsh-session-store",
       "Append-only session event log (model-visible ⟺ recorded)",
       async (ctx, config) => ctx.plugin(SessionStore, config as never)
     ),
@@ -244,8 +246,8 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
           ? { personaPrefix: CORDIS_PERSONA }
           : undefined
     ),
-    // The registry holds tool definitions; a scoped executor decides how the
-    // model calls them. Exactly one executor mounts per composition: PTC
+    // The tool service holds definitions; a root registry decides how the
+    // model calls them. Exactly one registry mounts per composition: PTC
     // (`run_code` programs) for the code preset, native calls for the rest.
     core("tools", "@deepseek-ai/dsh-tools", "Tool registry: shared tool definitions", async (ctx, config) =>
       ctx.plugin(ToolRuntime, config as never)
@@ -253,18 +255,18 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
     preset === "code"
       ? {
           ...core(
-            "tool-executor-ptc",
-            "@deepseek-ai/dsh-tool-executor-ptc",
-            "PTC tool executor (tools called through run_code programs)",
-            async (ctx, config) => ctx.plugin(ToolExecutorPtc, config as never)
+            "tool-registry-ptc",
+            "@deepseek-ai/dsh-tool-registry-ptc",
+            "PTC tool registry (tools called through run_code programs)",
+            async (ctx, config) => ctx.plugin(ToolRegistryPtc, config as never)
           ),
           requires: ["ptc-runtime-bun"]
         }
       : core(
-          "tool-executor-native",
-          "@deepseek-ai/dsh-tool-executor-native",
-          "Native tool executor (direct function calls)",
-          async (ctx, config) => ctx.plugin(ToolExecutorNative, config as never)
+          "tool-registry-native",
+          "@deepseek-ai/dsh-tool-registry-native",
+          "Native tool registry (direct function calls)",
+          async (ctx, config) => ctx.plugin(ToolRegistryNative, config as never)
         ),
     core("agent", "@deepseek-ai/dsh-agent", "Agent registry (definitions and scopes)", async (ctx, config) =>
       ctx.plugin(AgentRegistry, config as never)
@@ -274,8 +276,15 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
       "@deepseek-ai/dsh-agent-loop",
       "The turn loop: prompt → model → tools → settlement",
       async (ctx, config) => ctx.plugin(AgentLoop, config),
-      { agents: [], maxParallelToolCalls: 10 },
+      { maxParallelToolCalls: 10 },
       [{ key: "maxParallelToolCalls", type: "number", minimum: 1 }]
+    ),
+    // DeepSeek routes and web tools ask this service for request credentials.
+    core(
+      "deepseek-auth",
+      "@deepseek-ai/dsh-deepseek-auth",
+      "DeepSeek request authentication (API key and account sign-in)",
+      async (ctx, config) => ctx.plugin(DeepSeekAuth, config as never)
     ),
     core(
       "llm-deepseek",
@@ -350,6 +359,14 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
     )
   }
   rows.push(
+    // The agent loop creates and resumes every Session through this data service; it reads the
+    // persistence backend mounted above when a Session is stored or opened.
+    core(
+      "session-data-persisted",
+      "@deepseek-ai/dsh-session-data-persisted",
+      "Session data (events of each open Session, stored through the persistence backend)",
+      async (ctx, config) => ctx.plugin(PersistedSessionDataService, config as never)
+    ),
     // Execution world, sandbox-first as in dsh's shipped base bundle: commands
     // run inside the OS sandbox; a denial asks the user only when the model
     // escalates with sandbox_permissions. Configs mirror the bundle rows.
@@ -389,6 +406,12 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
       "Session working directory for tools and subagents",
       async (ctx, config) => ctx.plugin(WorkingDirectoryService, config),
       { defaultDirectory: options.workspaceRoot }
+    ),
+    core(
+      "working-directory-context",
+      "@deepseek-ai/dsh-working-directory-context",
+      "Working directory line in model requests, validated before each one",
+      async (ctx, config) => ctx.plugin(WorkingDirectoryContext, config as never)
     ),
     core("jobs-local", "@deepseek-ai/dsh-jobs-local", "Local background job registry", async (ctx, config) =>
       ctx.plugin(LocalJobRegistry, config)
@@ -613,16 +636,8 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
         tool(
           "cordis-host-runner",
           "@deepseek-ai/dsh-cordis-host-runner",
-          "Host registry for Cordis runtime inspection",
+          "Host registry and providers for Cordis runtime inspection",
           async (ctx, config) => ctx.plugin(CordisHostRunner, config)
-        ),
-        tool(
-          "cordis-inspect-providers",
-          "@deepseek-ai/dsh-tool-cordis/host",
-          "Host runtime inspection providers",
-          async (ctx, config) => ctx.plugin(CordisInspectProviders, config as never),
-          undefined,
-          ["cordis-host-runner"]
         ),
         tool(
           "tool-cordis",

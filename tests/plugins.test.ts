@@ -17,8 +17,8 @@ const OPTIONS = {
 
 async function toolNames(overrides: PluginOverrides): Promise<string[]> {
   const ctx = await composeRuntime({ preset: "standard", overrides })
-  const names = (ctx.tools as unknown as { schemas: (c: unknown) => Array<{ name: string }> })
-    .schemas(ctx)
+  const names = ctx.tools
+    .getAll()
     .map((schema) => schema.name)
     .toSorted()
   await ctx.fiber.dispose()
@@ -38,6 +38,7 @@ describe("plugin manifest", () => {
 
   test("disabling the web rows removes web_search from the composed tool surface", async () => {
     expect(await toolNames({ disabled: ["tool-web", "web-search-deepseek", "web-deepseek-api", "web"] })).toEqual([
+      "apply_patch",
       "bash",
       "edit",
       "glob",
@@ -134,22 +135,15 @@ describe("multi-provider seat (pi-ai)", () => {
 describe("cordis skill bundle", () => {
   test("cordis composes the skill toolset and the bundled authoring skill is discoverable", async () => {
     const ctx = await composeRuntime({ preset: "cordis" })
-    const names = (
-      ctx.tools as unknown as {
-        schemas: (c: unknown) => Array<{ name: string }>
-      }
-    )
-      .schemas(ctx)
-      .map((schema) => schema.name)
+    const names = ctx.tools.getAll().map((schema) => schema.name)
     expect(names).toContain("skill")
-    expect(names).toContain("cordis_inspect_list")
-    expect(names).toContain("cordis_inspect_query")
+    expect(names).toContain("cordis_inspect")
     const skills = await (
       ctx as unknown as {
         skills: { list: () => Promise<Array<{ name: string }>> }
       }
     ).skills.list()
-    expect(skills.map((skill) => skill.name)).toContain("cordis-plugin-development")
+    expect(skills.map((skill) => skill.name)).toContain("dsh-doc")
     await ctx.fiber.dispose()
   })
 })

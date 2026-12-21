@@ -20,7 +20,8 @@ plugin({
         source = replaceOnce(
           source,
           'import { stripTypeScriptTypes } from "node:module";\n',
-          'import { transformSync } from "amaro";\nfunction stripTypeScriptTypes(source) { return transformSync(source).code; }\n'
+          // amaro throws a plain record; Node's stripTypeScriptTypes throws a SyntaxError carrying its message.
+          'import { transformSync } from "amaro";\nfunction stripTypeScriptTypes(source) { try { return transformSync(source).code; } catch (error) { throw Object.assign(new SyntaxError(error.message), { code: error.code === "UnsupportedSyntax" ? "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX" : "ERR_INVALID_TYPESCRIPT_SYNTAX" }); } }\n'
         )
       } else {
         // Bun has no `node:module.registerHooks`. Upstream calls it only for a
