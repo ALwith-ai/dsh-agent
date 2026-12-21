@@ -17,6 +17,6 @@ Copyright (c) 2026 DeepSeek
 
 ---
 
-`skills/cordis-plugin-development/` 逐字 vendor 自
+`skills/dsh-doc/` 逐字 vendor 自
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)(MIT),
-路径 `packages/preset/agent-preset/skills/cordis-plugin-development/`。
+标签 `dsh-v0.3.0-rc.4`,路径 `packages/preset/agent-preset/skills/dsh-doc/`。

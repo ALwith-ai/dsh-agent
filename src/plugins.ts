@@ -98,7 +98,7 @@ const CORDIS_PERSONA =
   "You are a coding agent running on the DeepSeek Harness.\n\n" +
   "Its composition is Cordis: every capability is a plugin. Use the read-only Cordis tools " +
   "to inspect runtime APIs before writing plugin code.\n\n" +
-  "Load the `cordis-plugin-development` skill before defining or changing a plugin."
+  "Load the `dsh-doc` skill before defining or changing a plugin."
 export type PermissionMode = "read-only" | "workspace-write" | "danger-full-access"
 
 export const HARNESS_PRESETS: readonly HarnessPreset[] = ["standard", "minimal", "code", "cordis"]
