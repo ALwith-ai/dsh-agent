@@ -250,7 +250,7 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
     // model calls them. Exactly one registry mounts per composition: PTC
     // (`run_code` programs) for the code preset, native calls for the rest.
     core("tools", "@deepseek-ai/dsh-tools", "Tool registry: shared tool definitions", async (ctx, config) =>
-      ctx.plugin(ToolRuntime, config as never)
+      ctx.plugin(ToolRuntime, config)
     ),
     preset === "code"
       ? {
@@ -258,7 +258,7 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
             "tool-registry-ptc",
             "@deepseek-ai/dsh-tool-registry-ptc",
             "PTC tool registry (tools called through run_code programs)",
-            async (ctx, config) => ctx.plugin(ToolRegistryPtc, config as never)
+            async (ctx, config) => ctx.plugin(ToolRegistryPtc, config)
           ),
           requires: ["ptc-runtime-bun"]
         }
@@ -266,7 +266,7 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
           "tool-registry-native",
           "@deepseek-ai/dsh-tool-registry-native",
           "Native tool registry (direct function calls)",
-          async (ctx, config) => ctx.plugin(ToolRegistryNative, config as never)
+          async (ctx, config) => ctx.plugin(ToolRegistryNative, config)
         ),
     core("agent", "@deepseek-ai/dsh-agent", "Agent registry (definitions and scopes)", async (ctx, config) =>
       ctx.plugin(AgentRegistry, config as never)
@@ -411,7 +411,7 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
       "working-directory-context",
       "@deepseek-ai/dsh-working-directory-context",
       "Working directory line in model requests, validated before each one",
-      async (ctx, config) => ctx.plugin(WorkingDirectoryContext, config as never)
+      async (ctx, config) => ctx.plugin(WorkingDirectoryContext, config)
     ),
     core("jobs-local", "@deepseek-ai/dsh-jobs-local", "Local background job registry", async (ctx, config) =>
       ctx.plugin(LocalJobRegistry, config)
@@ -548,7 +548,7 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
     // DeepSeek model route and the DeepSeek Search API on every other route.
     // The model-facing fetch tool stays off (tool-web { fetch: false }).
     tool("web", "@deepseek-ai/dsh-web", "Web runtime (search provider registry)", async (ctx, config) =>
-      ctx.plugin(WebRuntime, config as never)
+      ctx.plugin(WebRuntime, config)
     ),
     tool(
       "web-search-deepseek",
@@ -570,7 +570,7 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
       "web-deepseek-api",
       "@deepseek-ai/dsh-web-deepseek-api",
       "DeepSeek Search API provider (non-DeepSeek model routes)",
-      async (ctx, config) => ctx.plugin(WebDeepseekApi, config as never),
+      async (ctx, config) => ctx.plugin(WebDeepseekApi, config),
       undefined,
       ["web"]
     ),
@@ -601,7 +601,7 @@ export function pluginRows(options: ResolvedComposeOptions): PluginRow[] {
         "tool-subagent-control",
         "@deepseek-ai/dsh-tool-subagent-control",
         "send_message / list_agents / wait_agent for child agents",
-        async (ctx, config) => ctx.plugin(ToolSubagentControl, config as never),
+        async (ctx, config) => ctx.plugin(ToolSubagentControl, config),
         { interrupt: false }
       ),
       tool(

@@ -983,7 +983,7 @@ export function apply(ctx: Context, config: AcpConfig): void {
     config.stream ??
     ndJsonStream(
       Writable.toWeb(process.stdout) as WritableStream<Uint8Array>,
-      Readable.toWeb(process.stdin) as unknown as ReadableStream<Uint8Array>
+      Readable.toWeb(process.stdin)
     )
   const connection: AgentConnection = app.connect(stream)
 
