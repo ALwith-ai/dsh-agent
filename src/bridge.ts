@@ -733,7 +733,8 @@ export function apply(ctx: Context, config: AcpConfig): void {
     .onConnect((connected) => {
       client = connected.client
     })
-    .onRequest("initialize", (): InitializeResponse => {
+    .onRequest("initialize", ({ params }): InitializeResponse => {
+      if (params.protocolVersion !== ACP_PROTOCOL_VERSION) throw invalidParams("ACP v2 required")
       return {
         protocolVersion: ACP_PROTOCOL_VERSION,
         info: { name: "dsh-agent", title: "ALwith dsh bridge", version: packageJson.version },
