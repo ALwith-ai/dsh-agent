@@ -2,6 +2,7 @@ import { mkdir, open, readdir, readFile, stat, truncate } from "node:fs/promises
 import { dirname, join, resolve } from "node:path"
 
 import type { Context } from "@deepseek-ai/cordis"
+import { HarnessError } from "@deepseek-ai/dsh-llm"
 import { SESSION_FORMAT_VERSION, SessionId as makeSessionId, SessionLogOffset } from "@deepseek-ai/dsh-session"
 import type { SessionEvent, SessionHeader, SessionId, SessionSeedEventState } from "@deepseek-ai/dsh-session"
 import {
@@ -342,6 +343,15 @@ export default class AlwithSessionPersistence extends SessionPersistence impleme
   })
 
   override readonly name = "session-persistence-alwith"
+
+  // The record library is shared with the desktop. Its owner controls deletion.
+  override capabilities() {
+    return { delete: false }
+  }
+
+  override reserveDeletion(_id: SessionId): Promise<never> {
+    return Promise.reject(new HarnessError("ALwith session deletion is not supported", "SESSION_DELETE_UNSUPPORTED"))
+  }
 
   private readonly projectsDir: string
   private readonly providerId: string

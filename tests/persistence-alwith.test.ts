@@ -67,6 +67,22 @@ runPersistenceContract("alwith", async () => {
   }
 })
 
+test("the shared desktop library declines session deletion", async () => {
+  const dir = await freshRoot("dsh-alwith-deletion-")
+  const ctx = new Context()
+  try {
+    await ctx.plugin(SessionStore)
+    await ctx.plugin(AlwithSessionPersistence, { projectsDir: dir })
+    expect(ctx.sessionPersistence.capabilities().delete).toBe(false)
+    await expect(ctx.sessionPersistence.reserveDeletion(SessionId("kept"))).rejects.toMatchObject({
+      code: "SESSION_DELETE_UNSUPPORTED"
+    })
+  } finally {
+    await ctx.fiber.dispose()
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 describe("ALwith record shape", () => {
   test("a DSH session becomes a Claude Code compatible record with header, events and messages", async () => {
     const dir = await freshRoot("dsh-alwith-shape-")
